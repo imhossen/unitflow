@@ -6,6 +6,17 @@ import {
   Check,
   Clipboard,
   Calculator,
+  Search,
+  History,
+  Heart,
+  Percent,
+  Scale,
+  Thermometer,
+  Square,
+  Droplets,
+  Gauge,
+  Clock3,
+  Database,
   ChevronRight,
   Copy,
   Moon,
@@ -393,6 +404,41 @@ function ThemeToggle() {
   );
 }
 
+type UniversalItem = { slug:string; label:string; aliases:string[] };
+const UNIVERSAL_ITEMS:UniversalItem[] = [
+ {slug:"inch-to-cm",label:"Inches → Centimeters",aliases:["inch to cm","in to cm","inches centimeters"]},
+ {slug:"cm-to-inches",label:"Centimeters → Inches",aliases:["cm to inches","centimeters to inches"]},
+ {slug:"feet-to-cm",label:"Feet → Centimeters",aliases:["feet to cm","ft to cm"]},
+ {slug:"cm-to-feet",label:"Centimeters → Feet",aliases:["cm to feet","centimeters to feet"]},
+ {slug:"kg-to-lbs",label:"Kilograms → Pounds",aliases:["kg to lb","kg to lbs","kilograms to pounds"]},
+ {slug:"lbs-to-kg",label:"Pounds → Kilograms",aliases:["lb to kg","lbs to kg","pounds to kilograms"]},
+ {slug:"celsius-to-fahrenheit",label:"Celsius → Fahrenheit",aliases:["c to f","celsius to fahrenheit"]},
+ {slug:"fahrenheit-to-celsius",label:"Fahrenheit → Celsius",aliases:["f to c","fahrenheit to celsius"]},
+ {slug:"square-feet-to-square-meters",label:"Square Feet → Square Meters",aliases:["sq ft to sq m","square feet to square meters"]},
+ {slug:"liters-to-gallons",label:"Liters → Gallons",aliases:["liters to gallons","l to gal"]},
+ {slug:"mph-to-kmh",label:"MPH → KM/H",aliases:["mph to kmh","mph to km/h"]},
+ {slug:"minutes-to-hours",label:"Minutes → Hours",aliases:["minutes to hours","min to hours"]},
+ {slug:"mb-to-gb",label:"MB → GB",aliases:["mb to gb","megabytes to gigabytes"]},
+];
+const CATEGORY_LINKS = [
+ {label:"Length",icon:Ruler,items:[["inch-to-cm","Inches → CM"],["feet-to-cm","Feet → CM"],["meters-to-feet","Meters → Feet"],["km-to-miles","KM → Miles"]]},
+ {label:"Weight",icon:Scale,items:[["kg-to-lbs","KG → LB"],["lbs-to-kg","LB → KG"],["grams-to-ounces","Grams → Ounces"],["ounces-to-grams","Ounces → Grams"]]},
+ {label:"Temperature",icon:Thermometer,items:[["celsius-to-fahrenheit","Celsius → Fahrenheit"],["fahrenheit-to-celsius","Fahrenheit → Celsius"],["celsius-to-kelvin","Celsius → Kelvin"]]},
+ {label:"Area",icon:Square,items:[["square-feet-to-square-meters","ft² → m²"],["square-meters-to-square-feet","m² → ft²"],["acres-to-hectares","Acres → Hectares"]]},
+ {label:"Volume",icon:Droplets,items:[["liters-to-gallons","Liters → Gallons"],["gallons-to-liters","Gallons → Liters"],["ml-to-fluid-ounces","ML → Fluid Ounces"]]},
+ {label:"Speed",icon:Gauge,items:[["mph-to-kmh","MPH → KM/H"],["kmh-to-mph","KM/H → MPH"]]},
+ {label:"Time",icon:Clock3,items:[["minutes-to-hours","Minutes → Hours"],["hours-to-minutes","Hours → Minutes"]]},
+ {label:"Data",icon:Database,items:[["mb-to-gb","MB → GB"],["gb-to-mb","GB → MB"],["gb-to-tb","GB → TB"]]},
+];
+function UniversalConverter(){
+ const [query,setQuery]=useState(""); const [amount,setAmount]=useState(""); const [selected,setSelected]=useState<UniversalItem|null>(null);
+ const matches=UNIVERSAL_ITEMS.filter(x=>[x.label,...x.aliases].some(a=>a.toLowerCase().includes(query.toLowerCase()))).slice(0,6);
+ const find=()=>{const m=query.match(/([0-9]+(?:\.[0-9]+)?)\s*(.*?)(?:\s+to\s+|\s*→\s*)(.*)/i); if(m){const phrase=`${m[2]} to ${m[3]}`.trim().toLowerCase(); const hit=UNIVERSAL_ITEMS.find(x=>[x.label,...x.aliases].some(a=>a.toLowerCase()===phrase)); if(hit){setSelected(hit);setAmount(m[1]);return;}} if(matches[0]){setSelected(matches[0]);setAmount(amount||"1");}};
+ return <div className="glass-card mx-auto max-w-4xl rounded-[2rem] p-5 sm:p-7"><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground"><Search className="h-4 w-4"/> Smart converter</div><h3 className="mt-2 text-2xl font-bold">Type a conversion in plain language</h3><p className="mt-1 text-sm text-muted-foreground">Try “10 kg to lbs”, “100 inches to cm”, or search for a converter.</p><div className="mt-5 flex flex-col gap-3 sm:flex-row"><Input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")find()}} placeholder="10 kg to lbs" className="h-14 rounded-2xl text-lg"/><button type="button" onClick={find} className="primary-button"><Search className="h-4 w-4"/> Find converter</button></div>{query&&matches.length>0&&<div className="mt-3 grid gap-2 sm:grid-cols-2">{matches.map(x=><button key={x.slug} type="button" onClick={()=>{setSelected(x);setQuery(x.label);setAmount("1")}} className="rounded-xl border border-border bg-background/70 p-3 text-left text-sm font-semibold hover:bg-secondary">{x.label}</button>)}</div>}{selected&&<div className="mt-5 rounded-2xl bg-secondary/60 p-4"><div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center"><Input type="number" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Value" className="h-12 bg-background"/><a href={`/${selected.slug}?value=${encodeURIComponent(amount||"1")}`} className="primary-button">Open result <ArrowRight className="h-4 w-4"/></a></div><p className="mt-3 text-sm text-muted-foreground">Open {selected.label} with this value pre-filled.</p></div>}</div>
+}
+function HistoryAndFavorites(){const [recent,setRecent]=useState<string[]>([]);const [favorites,setFavorites]=useState<string[]>([]);useEffect(()=>{try{setRecent(JSON.parse(localStorage.getItem("unitflows-recent")||"[]"))}catch{};setFavorites(UNIVERSAL_ITEMS.filter(x=>localStorage.getItem(`unitflows-fav-${x.slug}`)==="1").map(x=>x.slug))},[]);const names=(slug:string)=>UNIVERSAL_ITEMS.find(x=>x.slug===slug)?.label||slug.replaceAll("-"," ");return <div className="grid gap-5 md:grid-cols-2"><div className="glass-card rounded-3xl p-6"><div className="flex items-center gap-2"><History className="h-5 w-5 text-primary"/><h3 className="font-bold">Recent converters</h3></div>{recent.length?<div className="mt-4 space-y-2">{recent.map(s=><a key={s} href={`/${s}`} className="flex items-center justify-between rounded-xl bg-secondary/60 p-3 text-sm font-semibold hover:bg-secondary">{names(s)}<ArrowRight className="h-4 w-4"/></a>)}</div>:<p className="mt-3 text-sm text-muted-foreground">Your recent converters will appear here.</p>}</div><div className="glass-card rounded-3xl p-6"><div className="flex items-center gap-2"><Heart className="h-5 w-5 text-primary"/><h3 className="font-bold">Favorites</h3></div>{favorites.length?<div className="mt-4 space-y-2">{favorites.map(s=><a key={s} href={`/${s}`} className="flex items-center justify-between rounded-xl bg-secondary/60 p-3 text-sm font-semibold hover:bg-secondary">{names(s)}<Heart className="h-4 w-4 fill-current"/></a>)}</div>:<p className="mt-3 text-sm text-muted-foreground">Save a converter on its page and it will appear here.</p>}</div></div>}
+function OtherCalculators(){const [percent,setPercent]=useState("20");const [base,setBase]=useState("500");const [discount,setDiscount]=useState("20");const [price,setPrice]=useState("1000");const [tip,setTip]=useState("15");const [bill,setBill]=useState("100");const pct=(Number(base)||0)*(Number(percent)||0)/100;const finalDiscount=(Number(price)||0)*(1-(Number(discount)||0)/100);const tipAmount=(Number(bill)||0)*(Number(tip)||0)/100;return <div className="grid gap-5 md:grid-cols-3"><div className="info-card rounded-3xl p-5"><Percent className="h-5 w-5 text-primary"/><h3 className="mt-3 font-bold">Percentage calculator</h3><div className="mt-4 grid gap-2"><Input value={percent} onChange={e=>setPercent(e.target.value)} placeholder="Percent"/><Input value={base} onChange={e=>setBase(e.target.value)} placeholder="Number"/></div><p className="mt-3 text-sm text-muted-foreground">{percent}% of {base} = <strong className="text-foreground">{formatNumber(pct)}</strong></p></div><div className="info-card rounded-3xl p-5"><Calculator className="h-5 w-5 text-primary"/><h3 className="mt-3 font-bold">Discount calculator</h3><div className="mt-4 grid gap-2"><Input value={price} onChange={e=>setPrice(e.target.value)} placeholder="Price"/><Input value={discount} onChange={e=>setDiscount(e.target.value)} placeholder="Discount %"/></div><p className="mt-3 text-sm text-muted-foreground">Final price = <strong className="text-foreground">{formatNumber(finalDiscount)}</strong></p></div><div className="info-card rounded-3xl p-5"><Scale className="h-5 w-5 text-primary"/><h3 className="mt-3 font-bold">Tip calculator</h3><div className="mt-4 grid gap-2"><Input value={bill} onChange={e=>setBill(e.target.value)} placeholder="Bill"/><Input value={tip} onChange={e=>setTip(e.target.value)} placeholder="Tip %"/></div><p className="mt-3 text-sm text-muted-foreground">Tip = <strong className="text-foreground">{formatNumber(tipAmount)}</strong> · Total = <strong className="text-foreground">{formatNumber((Number(bill)||0)+tipAmount)}</strong></p></div></div>}
+
 function Index() {
   useReveal();
   const [preset, setPreset] = useState<Preset>(LENGTH_PRESETS[0]);
@@ -452,10 +498,10 @@ function Index() {
                 Free • Fast • Accurate
               </div>
               <h1 className="text-4xl font-black tracking-[-0.04em] text-foreground sm:text-5xl lg:text-7xl">
-                Convert <span className="gradient-text">Length & Height</span> in seconds
+                Convert <span className="gradient-text">Anything</span> in seconds
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-                A clean, fast unit converter for inches, centimeters, feet, meters, kilometers, miles and millimeters. Get every result instantly — no sign-up required.
+                Fast, accurate converters for length, weight, temperature, area, volume, speed, time and data — plus useful everyday calculators. No sign-up required.
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <a href="#converters" className="primary-button"><Calculator className="h-4 w-4" /> Start converting <ArrowDown className="h-4 w-4" /></a>
@@ -482,6 +528,7 @@ function Index() {
                 </TabsContent>
                 <TabsContent value="height" className="focus-visible:ring-0"><HeightConverter /></TabsContent>
               </Tabs>
+              <div className="mt-8"><UniversalConverter /></div>
             </div>
           </section>
 
@@ -507,33 +554,17 @@ function Index() {
           </section>
 
           <section id="converter-directory" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:px-12">
-            <div className="mx-auto max-w-6xl">
-              <Reveal>
-                <p className="section-kicker text-center">SEO converter directory</p>
-                <h2 className="mt-2 text-center text-2xl font-bold text-foreground sm:text-3xl">Popular unit converters</h2>
-                <p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">Jump directly to a dedicated converter with its own formula, examples and shareable URL.</p>
-              </Reveal>
-              <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  ["inch-to-cm","Inches to cm"],["cm-to-inches","cm to inches"],["feet-to-cm","Feet to cm"],["cm-to-feet","cm to feet"],
-                  ["feet-to-inches","Feet to inches"],["inches-to-feet","Inches to feet"],["meters-to-feet","Meters to feet"],["feet-to-meters","Feet to meters"],
-                  ["meters-to-cm","Meters to cm"],["cm-to-meters","cm to meters"],["km-to-miles","km to miles"],["miles-to-km","Miles to km"],
-                ].map(([href,label]) => (
-                  <a key={href} href={`/${href}`} className="glass-card group rounded-2xl p-4 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10">
-                    <span className="text-sm font-semibold text-foreground">{label}</span>
-                    <ChevronRight className="mt-3 h-4 w-4 text-primary transition-transform group-hover:translate-x-1" />
-                  </a>
-                ))}
-              </div>
-            </div>
+            <div className="mx-auto max-w-6xl"><Reveal><p className="section-kicker text-center">All converter categories</p><h2 className="mt-2 text-center text-2xl font-bold text-foreground sm:text-3xl">UnitFlows converters</h2><p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">Length, weight, temperature, area, volume, speed, time and data conversions in one fast place.</p></Reveal><div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{CATEGORY_LINKS.map(({label,icon:Icon,items})=><Reveal key={label}><div className="glass-card h-full rounded-3xl p-5"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary"><Icon className="h-5 w-5 text-primary"/></span><h3 className="font-bold">{label}</h3></div><div className="mt-4 space-y-2">{items.map(([href,text])=><a key={href} href={`/${href}`} className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold hover:bg-secondary">{text}<ChevronRight className="h-4 w-4 text-primary"/></a>)}</div></div></Reveal>)}</div></div>
           </section>
+          <section className="px-5 py-14 sm:px-6 lg:px-12"><div className="mx-auto max-w-6xl"><Reveal><p className="section-kicker text-center">Your shortcuts</p><h2 className="mt-2 text-center text-2xl font-bold sm:text-3xl">Recent & favorite converters</h2><p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">Your saved shortcuts stay in this browser for quick access.</p></Reveal><div className="mt-7"><HistoryAndFavorites /></div></div></section>
+          <section className="px-5 py-14 sm:px-6 lg:px-12"><div className="mx-auto max-w-6xl"><Reveal><p className="section-kicker text-center">More useful tools</p><h2 className="mt-2 text-center text-2xl font-bold sm:text-3xl">Everyday calculators</h2><p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">Useful calculations alongside your unit conversions.</p></Reveal><div className="mt-7"><OtherCalculators /></div></div></section>
 
           <section id="how-it-works" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:px-12">
             <div className="mx-auto max-w-4xl">
               <Reveal className="glass-card rounded-3xl p-7 sm:p-10">
                 <p className="section-kicker">Simple math, reliable results</p>
                 <h2 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">How UnitFlows works</h2>
-                <p className="mt-3 leading-7 text-muted-foreground">UnitFlows uses standard metric and imperial conversion ratios. Your value is normalized to centimeters first, then converted into each target unit.</p>
+                <p className="mt-3 leading-7 text-muted-foreground">UnitFlows uses standard conversion factors for each category. Length, weight, area, volume, speed, time and data are converted from a common base unit, while temperature uses the standard Celsius/Fahrenheit/Kelvin formulas.</p>
                 <div className="mt-8 grid gap-4 sm:grid-cols-2">
                   {[
                     ["Inches → cm", "Multiply inches by 2.54."],
@@ -576,7 +607,7 @@ function Index() {
 
         <footer className="border-t border-border/60 px-5 py-8 sm:px-6 lg:px-12">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 text-center text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:text-left">
-            <p>© {new Date().getFullYear()} UnitFlows. Free online length & height converter.</p>
+            <p>© {new Date().getFullYear()} UnitFlows. Free online unit converters and everyday calculators.</p>
             <p>Built for fast, everyday conversions.</p>
           </div>
         </footer>
