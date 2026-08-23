@@ -1,6 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
-import { ArrowRight, Ruler, Calculator, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Clipboard,
+  Calculator,
+  ChevronRight,
+  Copy,
+  Moon,
+  Ruler,
+  Sparkles,
+  Sun,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -10,35 +22,49 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+
+const SITE_URL = import.meta.env.VITE_SITE_URL || "https://unitflows.vercel.app";
 
 export const Route = createFileRoute("/")({
-  head: () => {
-    const siteUrl = (import.meta.env.VITE_SITE_URL || "").replace(/\/$/, "");
-    const title = "UnitFlow – Free Inch to CM, Feet, Meters & Length Converter";
-    const description =
-      "Convert inches to centimeters, feet to inches, meters to feet, and other length units instantly. Free online length and height converter.";
-    return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        {
-          name: "keywords",
-          content:
-            "unit converter, length converter, inch to cm, cm to inches, feet to cm, cm to feet, meters to feet, feet to inches, height converter",
-        },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "website" },
-        ...(siteUrl ? [{ property: "og:url", content: siteUrl }] : []),
-        { name: "twitter:card", content: "summary" },
-      ],
-      links: siteUrl ? [{ rel: "canonical", href: siteUrl }] : [],
-    };
-  },
+  head: () => ({
+    meta: [
+      { title: "UnitFlows — Free Length, Height & Unit Converter" },
+      {
+        name: "description",
+        content:
+          "Free online unit converter for inches, centimeters, feet, meters, kilometers, miles and millimeters. Convert length and height instantly with accurate results.",
+      },
+      {
+        name: "keywords",
+        content:
+          "unit converter, length converter, inch to cm, cm to inches, feet to cm, cm to feet, meters to feet, feet to inches, height converter, metric converter",
+      },
+      { name: "robots", content: "index, follow, max-image-preview:large" },
+      { name: "author", content: "UnitFlows" },
+      { property: "og:title", content: "UnitFlows — Free Length, Height & Unit Converter" },
+      {
+        property: "og:description",
+        content: "Fast, accurate length and height conversions for everyday use.",
+      },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: SITE_URL },
+      { property: "og:site_name", content: "UnitFlows" },
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "UnitFlows — Free Length & Height Converter" },
+      {
+        name: "twitter:description",
+        content: "Convert inches, cm, feet, meters, miles and more instantly.",
+      },
+    ],
+    links: [{ rel: "canonical", href: SITE_URL }],
+  }),
   component: Index,
 });
 
 type Unit = "mm" | "cm" | "m" | "km" | "in" | "ft" | "mi";
+
+type Preset = { label: string; value: string; unit: Unit };
 
 const UNITS: { value: Unit; label: string; factor: number }[] = [
   { value: "mm", label: "Millimeters (mm)", factor: 0.1 },
@@ -70,6 +96,33 @@ const UNIT_FULL: Record<Unit, string> = {
   mi: "Miles",
 };
 
+const LENGTH_PRESETS: Preset[] = [
+  { label: "1 inch", value: "1", unit: "in" },
+  { label: "1 foot", value: "1", unit: "ft" },
+  { label: "1 meter", value: "1", unit: "m" },
+  { label: "1 mile", value: "1", unit: "mi" },
+  { label: "100 cm", value: "100", unit: "cm" },
+];
+
+const FAQS = [
+  {
+    question: "How do I convert inches to centimeters?",
+    answer: "Multiply inches by 2.54. For example, 10 inches equals 25.4 centimeters.",
+  },
+  {
+    question: "How many centimeters are in a foot?",
+    answer: "One foot equals exactly 30.48 centimeters.",
+  },
+  {
+    question: "How do I convert feet and inches to centimeters?",
+    answer: "Convert the feet to inches, add the remaining inches, then multiply the total inches by 2.54.",
+  },
+  {
+    question: "Is UnitFlows free to use?",
+    answer: "Yes. UnitFlows is designed as a free, fast browser-based converter with no account required.",
+  },
+];
+
 function formatNumber(value: number): string {
   if (value === 0) return "0";
   if (Math.abs(value) < 0.0001 || Math.abs(value) >= 1000000000) {
@@ -83,20 +136,13 @@ function formatNumber(value: number): string {
 
 function convertFromCm(valueCm: number, target: Unit): number {
   switch (target) {
-    case "mm":
-      return valueCm * 10;
-    case "cm":
-      return valueCm;
-    case "m":
-      return valueCm / 100;
-    case "km":
-      return valueCm / 100000;
-    case "in":
-      return valueCm / 2.54;
-    case "ft":
-      return valueCm / 30.48;
-    case "mi":
-      return valueCm / 160934.4;
+    case "mm": return valueCm * 10;
+    case "cm": return valueCm;
+    case "m": return valueCm / 100;
+    case "km": return valueCm / 100000;
+    case "in": return valueCm / 2.54;
+    case "ft": return valueCm / 30.48;
+    case "mi": return valueCm / 160934.4;
   }
 }
 
@@ -107,9 +153,65 @@ function feetInchesFromCm(valueCm: number): { feet: number; inches: number } {
   return { feet, inches };
 }
 
-function SingleUnitConverter() {
-  const [value, setValue] = useState<string>("1");
-  const [unit, setUnit] = useState<Unit>("cm");
+function useReveal() {
+  useEffect(() => {
+    const elements = document.querySelectorAll<HTMLElement>("[data-reveal]");
+    if (!("IntersectionObserver" in window)) {
+      elements.forEach((element) => element.classList.add("is-visible"));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      }),
+      { threshold: 0.08 },
+    );
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, []);
+}
+
+function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div data-reveal className={`reveal ${className}`}>{children}</div>;
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    } catch {
+      // Clipboard may be unavailable in older browsers or non-secure contexts.
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={copied ? "Copied" : "Copy result"}
+      title={copied ? "Copied" : "Copy result"}
+      className="copy-button inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-background/60 text-muted-foreground transition-all hover:-translate-y-0.5 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+    </button>
+  );
+}
+
+function SingleUnitConverter({ preset }: { preset: Preset }) {
+  const [value, setValue] = useState<string>(preset.value);
+  const [unit, setUnit] = useState<Unit>(preset.unit);
+
+  useEffect(() => {
+    setValue(preset.value);
+    setUnit(preset.unit);
+  }, [preset]);
 
   const parsedValue = useMemo(() => {
     const parsed = parseFloat(value);
@@ -118,72 +220,80 @@ function SingleUnitConverter() {
 
   const sourceFactor = UNITS.find((u) => u.value === unit)?.factor ?? 1;
   const valueInCm = parsedValue * sourceFactor;
-
   const targetUnits = UNITS.filter((u) => u.value !== unit).map((u) => u.value);
 
+  const results = targetUnits.map((target) => ({
+    target,
+    value: formatNumber(convertFromCm(valueInCm, target)),
+  }));
+
+  const copyAll = async () => {
+    const text = results
+      .map(({ target, value: result }) => `${UNIT_FULL[unit]} to ${UNIT_FULL[target]}: ${result} ${UNIT_LABELS[target]}`)
+      .join("\n");
+    try { await navigator.clipboard.writeText(text); } catch { /* noop */ }
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="glass-card mx-auto flex max-w-2xl flex-col gap-4 rounded-3xl p-6 sm:flex-row sm:items-end sm:p-8 subtle-glow">
-        <div className="flex-1 space-y-2">
-          <label
-            htmlFor="single-value"
-            className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground"
-          >
-            <Calculator className="h-4 w-4" />
-            Enter value
-          </label>
-          <Input
-            id="single-value"
-            type="number"
-            inputMode="decimal"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            placeholder="0"
-            className="h-16 rounded-2xl border-input bg-background/60 px-5 text-center text-3xl font-bold text-foreground shadow-none input-glow"
-          />
+    <div className="space-y-7">
+      <div className="glass-card converter-shell mx-auto max-w-3xl rounded-[2rem] p-5 sm:p-7 subtle-glow">
+        <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
+          <div className="space-y-2">
+            <label htmlFor="single-value" className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <Calculator className="h-4 w-4" /> Enter value
+            </label>
+            <Input
+              id="single-value"
+              type="number"
+              inputMode="decimal"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder="0"
+              className="h-16 rounded-2xl border-input bg-background/70 px-5 text-center text-3xl font-bold text-foreground shadow-none input-glow"
+            />
+          </div>
+          <div className="space-y-2">
+            <label className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">From unit</label>
+            <Select value={unit} onValueChange={(v) => setUnit(v as Unit)}>
+              <SelectTrigger className="h-16 rounded-2xl border-input bg-background/70 px-5 text-lg font-semibold text-foreground focus:ring-ring">
+                <SelectValue placeholder="Select unit" />
+              </SelectTrigger>
+              <SelectContent className="rounded-2xl border-border bg-popover">
+                {UNITS.map((u) => <SelectItem key={u.value} value={u.value} className="text-base">{u.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <div className="flex-1 space-y-2">
-          <label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            From unit
-          </label>
-          <Select value={unit} onValueChange={(v) => setUnit(v as Unit)}>
-            <SelectTrigger className="h-16 rounded-2xl border-input bg-background/60 px-5 text-lg font-semibold text-foreground focus:ring-ring">
-              <SelectValue placeholder="Select unit" />
-            </SelectTrigger>
-            <SelectContent className="rounded-2xl border-border bg-popover">
-              {UNITS.map((u) => (
-                <SelectItem key={u.value} value={u.value} className="text-base">
-                  {u.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+
+        <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-secondary/55 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">1 {UNIT_LABELS[unit]}</span> = {formatNumber(convertFromCm(sourceFactor, "cm"))} cm
+          </div>
+          <button type="button" onClick={copyAll} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background/70 px-3 py-2 text-xs font-semibold text-foreground transition hover:-translate-y-0.5 hover:bg-background">
+            <Clipboard className="h-4 w-4" /> Copy all results
+          </button>
         </div>
       </div>
 
-      <div className="text-center text-sm text-muted-foreground">
-        1 {UNIT_LABELS[unit]} = {formatNumber(convertFromCm(sourceFactor, "cm"))} cm
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {targetUnits.map((target) => {
-          const converted = convertFromCm(valueInCm, target);
-          return (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {results.map(({ target, value: result }, index) => (
+          <Reveal key={target} className={`stagger-${Math.min(index + 1, 6)}`}>
             <ConversionCard
-              key={target}
               label={`${UNIT_FULL[unit]} to ${UNIT_FULL[target]}`}
-              value={formatNumber(converted)}
+              value={result}
               unit={UNIT_LABELS[target]}
               formula={getFormula(unit, target)}
             />
-          );
-        })}
-        <ConversionCard
-          label={`${UNIT_FULL[unit]} to Feet + Inches`}
-          value={`${feetInchesFromCm(valueInCm).feet}′ ${feetInchesFromCm(valueInCm).inches.toFixed(2)}″`}
-          unit=""
-          formula="ft + in"
-        />
+          </Reveal>
+        ))}
+        <Reveal className="stagger-6">
+          <ConversionCard
+            label={`${UNIT_FULL[unit]} to Feet + Inches`}
+            value={`${feetInchesFromCm(valueInCm).feet}′ ${feetInchesFromCm(valueInCm).inches.toFixed(2)}″`}
+            unit=""
+            formula="ft + in"
+          />
+        </Reveal>
       </div>
     </div>
   );
@@ -192,107 +302,61 @@ function SingleUnitConverter() {
 function HeightConverter() {
   const [feet, setFeet] = useState<string>("5");
   const [inches, setInches] = useState<string>("9");
-
-  const parsedFeet = useMemo(() => {
-    const parsed = parseFloat(feet);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }, [feet]);
-
-  const parsedInches = useMemo(() => {
-    const parsed = parseFloat(inches);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }, [inches]);
-
+  const parsedFeet = Number.isFinite(parseFloat(feet)) ? parseFloat(feet) : 0;
+  const parsedInches = Number.isFinite(parseFloat(inches)) ? parseFloat(inches) : 0;
   const totalInches = parsedFeet * 12 + parsedInches;
   const valueInCm = totalInches * 2.54;
 
   return (
-    <div className="space-y-6">
-      <div className="glass-card mx-auto flex max-w-2xl flex-col gap-4 rounded-3xl p-6 sm:flex-row sm:items-end sm:p-8 subtle-glow">
-        <div className="flex-1 space-y-2">
-          <label
-            htmlFor="height-feet"
-            className="text-sm font-semibold uppercase tracking-wider text-muted-foreground"
-          >
-            Feet
-          </label>
-          <Input
-            id="height-feet"
-            type="number"
-            inputMode="decimal"
-            value={feet}
-            onChange={(e) => setFeet(e.target.value)}
-            placeholder="0"
-            className="h-16 rounded-2xl border-input bg-background/60 px-5 text-center text-3xl font-bold text-foreground shadow-none input-glow"
-          />
+    <div className="space-y-7">
+      <div className="glass-card converter-shell mx-auto max-w-3xl rounded-[2rem] p-5 sm:p-7 subtle-glow">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <label htmlFor="height-feet" className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Feet</label>
+            <Input id="height-feet" type="number" inputMode="decimal" value={feet} onChange={(e) => setFeet(e.target.value)} className="h-16 rounded-2xl border-input bg-background/70 px-5 text-center text-3xl font-bold text-foreground shadow-none input-glow" />
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="height-inches" className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Inches</label>
+            <Input id="height-inches" type="number" inputMode="decimal" value={inches} onChange={(e) => setInches(e.target.value)} className="h-16 rounded-2xl border-input bg-background/70 px-5 text-center text-3xl font-bold text-foreground shadow-none input-glow" />
+          </div>
         </div>
-        <div className="flex-1 space-y-2">
-          <label
-            htmlFor="height-inches"
-            className="text-sm font-semibold uppercase tracking-wider text-muted-foreground"
-          >
-            Inches
-          </label>
-          <Input
-            id="height-inches"
-            type="number"
-            inputMode="decimal"
-            value={inches}
-            onChange={(e) => setInches(e.target.value)}
-            placeholder="0"
-            className="h-16 rounded-2xl border-input bg-background/60 px-5 text-center text-3xl font-bold text-foreground shadow-none input-glow"
-          />
+        <div className="mt-5 rounded-2xl bg-secondary/55 p-4 text-center text-sm text-muted-foreground">
+          <span className="font-bold text-foreground">{parsedFeet}′ {parsedInches}″</span> = <span className="font-bold text-foreground">{formatNumber(valueInCm)} cm</span>
         </div>
       </div>
 
-      <div className="text-center text-sm text-muted-foreground">
-        {parsedFeet}′ {parsedInches}″ = {formatNumber(valueInCm)} cm
-      </div>
-
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {UNITS.map((target) => {
-          const converted = convertFromCm(valueInCm, target.value);
-          return (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {UNITS.map((target, index) => (
+          <Reveal key={target.value} className={`stagger-${Math.min(index + 1, 6)}`}>
             <ConversionCard
-              key={target.value}
               label={`Height in ${target.label}`}
-              value={formatNumber(converted)}
+              value={formatNumber(convertFromCm(valueInCm, target.value))}
               unit={UNIT_LABELS[target.value]}
-              formula={`ft+in → ${UNIT_LABELS[target.value]}`}
+              formula={`ft + in → ${UNIT_LABELS[target.value]}`}
             />
-          );
-        })}
+          </Reveal>
+        ))}
       </div>
     </div>
   );
 }
 
-function ConversionCard({
-  label,
-  value,
-  unit,
-  formula,
-}: {
-  label: string;
-  value: string;
-  unit: string;
-  formula: string;
-}) {
+function ConversionCard({ label, value, unit, formula }: { label: string; value: string; unit: string; formula: string }) {
+  const copyText = `${label}: ${value}${unit ? ` ${unit}` : ""}`;
   return (
-    <div className="glass-card group rounded-3xl p-6 transition-all duration-300 hover:-translate-y-1 hover:subtle-glow">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-gradient-start to-gradient-end text-primary-foreground shadow-md transition-transform group-hover:scale-110">
-        <Ruler className="h-6 w-6" />
+    <div className="glass-card group h-full rounded-3xl p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10">
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-gradient-start to-gradient-end text-primary-foreground shadow-md transition-transform duration-300 group-hover:rotate-3 group-hover:scale-110">
+          <Ruler className="h-5 w-5" />
+        </div>
+        <CopyButton text={copyText} />
       </div>
-      <h3 className="text-sm font-semibold text-muted-foreground">{label}</h3>
-      <div className="mt-3 flex items-baseline gap-1">
-        <span className="text-3xl font-bold text-foreground">{value}</span>
-        {unit && (
-          <span className="text-lg font-medium text-muted-foreground">{unit}</span>
-        )}
+      <h3 className="text-sm font-semibold leading-5 text-muted-foreground">{label}</h3>
+      <div className="mt-3 flex min-w-0 items-baseline gap-1">
+        <span className="break-all text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{value}</span>
+        {unit && <span className="text-lg font-medium text-muted-foreground">{unit}</span>}
       </div>
-      <div className="mt-4 inline-flex items-center rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
-        {formula}
-      </div>
+      <div className="mt-4 inline-flex rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">{formula}</div>
     </div>
   );
 }
@@ -301,216 +365,235 @@ function getFormula(from: Unit, to: Unit): string {
   const fromFactor = UNITS.find((u) => u.value === from)?.factor ?? 1;
   const toFactor = UNITS.find((u) => u.value === to)?.factor ?? 1;
   const ratio = fromFactor / toFactor;
-  return ratio >= 1
-    ? `× ${formatNumber(ratio)}`
-    : `÷ ${formatNumber(1 / ratio)}`;
+  return ratio >= 1 ? `× ${formatNumber(ratio)}` : `÷ ${formatNumber(1 / ratio)}`;
+}
+
+function ThemeToggle() {
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("unitflow-theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const next = stored ? stored === "dark" : prefersDark;
+    setDark(next);
+    document.documentElement.classList.toggle("dark", next);
+  }, []);
+
+  function toggle() {
+    const next = !dark;
+    setDark(next);
+    localStorage.setItem("unitflow-theme", next ? "dark" : "light");
+    document.documentElement.classList.toggle("dark", next);
+  }
+
+  return (
+    <button type="button" onClick={toggle} aria-label="Toggle dark mode" title="Toggle dark mode" className="icon-button">
+      {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </button>
+  );
 }
 
 function Index() {
+  useReveal();
+  const [preset, setPreset] = useState<Preset>(LENGTH_PRESETS[0]);
+  const [showTop, setShowTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 650);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background">
-      {/* Dynamic gradient background */}
-      <div className="pointer-events-none fixed inset-0 z-0">
-        <div
-          className="floating-shape bg-gradient-start gradient-bg"
-          style={{ width: 400, height: 400, top: "-10%", left: "-10%", animationDelay: "0s" }}
-        />
-        <div
-          className="floating-shape bg-gradient-end gradient-bg"
-          style={{ width: 300, height: 300, top: "40%", right: "-5%", animationDelay: "-7s" }}
-        />
-        <div
-          className="floating-shape bg-gradient-accent gradient-bg"
-          style={{ width: 250, height: 250, bottom: "10%", left: "20%", animationDelay: "-14s" }}
-        />
+    <div className="relative min-h-screen overflow-x-clip bg-background">
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <div className="floating-shape bg-gradient-start gradient-bg" style={{ width: 420, height: 420, top: "-12%", left: "-10%", animationDelay: "0s" }} />
+        <div className="floating-shape bg-gradient-end gradient-bg" style={{ width: 320, height: 320, top: "35%", right: "-8%", animationDelay: "-7s" }} />
+        <div className="floating-shape bg-gradient-accent gradient-bg" style={{ width: 280, height: 280, bottom: "4%", left: "18%", animationDelay: "-14s" }} />
+        <div className="noise-overlay" />
       </div>
 
       <div className="relative z-10 flex min-h-screen flex-col">
-        {/* Header */}
-        <header className="w-full px-6 py-6 lg:px-12">
-          <div className="mx-auto flex max-w-6xl items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-gradient-start to-gradient-end text-primary-foreground shadow-lg">
+        <header className="sticky top-0 z-40 border-b border-border/50 bg-background/70 px-4 backdrop-blur-xl sm:px-6 lg:px-12">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between">
+            <a href="#top" className="flex items-center gap-2.5" aria-label="UnitFlows home">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-gradient-start to-gradient-end text-primary-foreground shadow-lg shadow-primary/20">
                 <Ruler className="h-5 w-5" />
-              </div>
-              <span className="text-lg font-bold tracking-tight text-foreground">UnitFlow</span>
+              </span>
+              <span className="text-lg font-bold tracking-tight text-foreground">UnitFlows</span>
+            </a>
+            <div className="flex items-center gap-2 sm:gap-5">
+              <nav className="hidden items-center gap-5 text-sm font-medium text-muted-foreground sm:flex" aria-label="Main navigation">
+                <a href="#converters" className="nav-link">Converters</a>
+                <a href="#popular" className="nav-link">Popular</a>
+                <a href="#how-it-works" className="nav-link">How it works</a>
+                <a href="#faq" className="nav-link">FAQ</a>
+              </nav>
+              <ThemeToggle />
             </div>
-            <nav className="hidden items-center gap-6 text-sm font-medium text-muted-foreground sm:flex">
-              <a href="#converters" className="transition-colors hover:text-foreground">
-                Converters
-              </a>
-              <a href="#popular-conversions" className="transition-colors hover:text-foreground">
-                Popular Conversions
-              </a>
-              <a href="#faq" className="transition-colors hover:text-foreground">
-                FAQ
-              </a>
-            </nav>
           </div>
         </header>
 
-        {/* Hero */}
-        <section className="flex flex-col items-center justify-center px-6 py-12 text-center lg:py-16">
-          <div className="mx-auto max-w-3xl">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-2 text-sm font-medium text-muted-foreground backdrop-blur-sm">
-              <Sparkles className="h-4 w-4 text-accent" />
-              <span>Modern length conversions made simple</span>
-            </div>
-            <h1 className="text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-              Free <span className="gradient-text">Length & Height Converter</span>
-            </h1>
-            <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground">
-              Convert inches to centimeters, centimeters to inches, feet to centimeters, meters to feet,
-              and more. Get accurate metric and imperial conversions instantly.
-            </p>
-          </div>
-        </section>
-
-        {/* Converters */}
-        <section id="converters" className="px-6 py-8 lg:px-12">
-          <div className="mx-auto max-w-6xl">
-            <div className="mb-8 text-center">
-              <h2 className="text-2xl font-bold text-foreground sm:text-3xl">All Conversions</h2>
-              <p className="mt-2 text-muted-foreground">
-                Choose a mode, enter a value, and get every common conversion.
+        <main id="top" className="flex-1">
+          <section className="px-5 pb-10 pt-14 text-center sm:pt-20 lg:pb-14 lg:pt-24">
+            <Reveal className="mx-auto max-w-4xl">
+              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card/65 px-4 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground shadow-sm backdrop-blur-sm sm:text-sm">
+                <Sparkles className="h-4 w-4 text-accent" />
+                Free • Fast • Accurate
+              </div>
+              <h1 className="text-4xl font-black tracking-[-0.04em] text-foreground sm:text-5xl lg:text-7xl">
+                Convert <span className="gradient-text">Length & Height</span> in seconds
+              </h1>
+              <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
+                A clean, fast unit converter for inches, centimeters, feet, meters, kilometers, miles and millimeters. Get every result instantly — no sign-up required.
               </p>
-            </div>
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <a href="#converters" className="primary-button"><Calculator className="h-4 w-4" /> Start converting <ArrowDown className="h-4 w-4" /></a>
+                <a href="#popular" className="secondary-button">Popular conversions <ChevronRight className="h-4 w-4" /></a>
+              </div>
+            </Reveal>
+          </section>
 
-            <Tabs defaultValue="single" className="w-full">
-              <TabsList className="mx-auto mb-8 flex h-12 w-full max-w-md items-center rounded-2xl bg-secondary p-1">
-                <TabsTrigger
-                  value="single"
-                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold data-[state=active]:bg-gradient-to-br data-[state=active]:from-gradient-start data-[state=active]:to-gradient-end data-[state=active]:text-primary-foreground"
-                >
-                  Single Unit
-                </TabsTrigger>
-                <TabsTrigger
-                  value="height"
-                  className="flex-1 rounded-xl py-2.5 text-sm font-semibold data-[state=active]:bg-gradient-to-br data-[state=active]:from-gradient-start data-[state=active]:to-gradient-end data-[state=active]:text-primary-foreground"
-                >
-                  Height Converter
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="single" className="focus-visible:ring-0">
-                <SingleUnitConverter />
-              </TabsContent>
-              <TabsContent value="height" className="focus-visible:ring-0">
-                <HeightConverter />
-              </TabsContent>
-            </Tabs>
-          </div>
-        </section>
+          <section id="converters" className="scroll-mt-24 px-5 py-8 sm:px-6 lg:px-12">
+            <div className="mx-auto max-w-6xl">
+              <Reveal className="mb-8 text-center">
+                <p className="section-kicker">Your everyday converter</p>
+                <h2 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">Convert anything, instantly</h2>
+                <p className="mx-auto mt-2 max-w-2xl text-muted-foreground">Enter one value and UnitFlows calculates all common length units at the same time.</p>
+              </Reveal>
 
-        {/* Popular conversions */}
-        <section id="popular-conversions" className="px-6 py-12 lg:px-12">
-          <div className="mx-auto max-w-6xl">
-            <div className="mb-8 max-w-3xl">
-              <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
-                Popular Length Conversions
-              </h2>
-              <p className="mt-3 text-muted-foreground">
-                Use UnitFlow for common metric and imperial conversions without searching for
-                separate calculators. All results are calculated instantly in your browser.
-              </p>
+              <Tabs defaultValue="single" className="w-full">
+                <TabsList className="mx-auto mb-8 flex h-12 w-full max-w-md rounded-2xl bg-secondary/80 p-1 shadow-sm">
+                  <TabsTrigger value="single" className="flex-1 rounded-xl py-2.5 text-sm font-semibold data-[state=active]:bg-gradient-to-br data-[state=active]:from-gradient-start data-[state=active]:to-gradient-end data-[state=active]:text-primary-foreground">Length Converter</TabsTrigger>
+                  <TabsTrigger value="height" className="flex-1 rounded-xl py-2.5 text-sm font-semibold data-[state=active]:bg-gradient-to-br data-[state=active]:from-gradient-start data-[state=active]:to-gradient-end data-[state=active]:text-primary-foreground">Height Converter</TabsTrigger>
+                </TabsList>
+                <TabsContent value="single" className="focus-visible:ring-0">
+                  <SingleUnitConverter preset={preset} />
+                </TabsContent>
+                <TabsContent value="height" className="focus-visible:ring-0"><HeightConverter /></TabsContent>
+              </Tabs>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                ["Inches to Centimeters", "1 inch = 2.54 centimeters"],
-                ["Centimeters to Inches", "1 centimeter = 0.3937008 inches"],
-                ["Feet to Centimeters", "1 foot = 30.48 centimeters"],
-                ["Centimeters to Feet", "1 centimeter = 0.0328084 feet"],
-                ["Meters to Feet", "1 meter = 3.28084 feet"],
-                ["Feet to Inches", "1 foot = 12 inches"],
-              ].map(([name, formula]) => (
-                <article key={name} className="glass-card rounded-2xl p-5">
-                  <h3 className="font-semibold text-foreground">{name}</h3>
-                  <p className="mt-2 text-sm text-muted-foreground">{formula}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
+          </section>
 
-        {/* FAQ */}
-        <section id="faq" className="px-6 py-12 lg:px-12">
-          <div className="mx-auto max-w-4xl">
-            <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
-              Length Converter FAQ
-            </h2>
-            <div className="mt-6 grid gap-4">
-              {[
-                [
-                  "How do I convert inches to centimeters?",
-                  "Multiply the number of inches by 2.54. For example, 10 inches equals 25.4 centimeters.",
-                ],
-                [
-                  "How many centimeters are in a foot?",
-                  "One international foot equals exactly 30.48 centimeters.",
-                ],
-                [
-                  "How do I convert feet and inches to centimeters?",
-                  "Convert the feet to inches, add the remaining inches, then multiply the total inches by 2.54.",
-                ],
-                [
-                  "Is UnitFlow free to use?",
-                  "Yes. UnitFlow is a free online length and height converter that works directly in your web browser.",
-                ],
-              ].map(([question, answer]) => (
-                <details key={question} className="glass-card rounded-2xl p-5">
-                  <summary className="cursor-pointer font-semibold text-foreground">
-                    {question}
-                  </summary>
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground">{answer}</p>
-                </details>
-              ))}
+          <section id="popular" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:px-12">
+            <div className="mx-auto max-w-6xl">
+              <Reveal className="glass-card rounded-3xl p-6 sm:p-8">
+                <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <p className="section-kicker">Quick start</p>
+                    <h2 className="mt-1 text-xl font-bold text-foreground sm:text-2xl">Popular length conversions</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">Tap a preset to instantly load it into the converter.</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {LENGTH_PRESETS.map((item) => (
+                      <button key={item.label} type="button" onClick={() => { setPreset(item); document.getElementById("converters")?.scrollIntoView({ behavior: "smooth" }); }} className="quick-chip">
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </Reveal>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* How it works */}
-        <section id="how-it-works" className="px-6 py-16 lg:px-12">
-          <div className="mx-auto max-w-4xl">
-            <div className="glass-card rounded-3xl p-8 md:p-12">
-              <h2 className="text-2xl font-bold text-foreground sm:text-3xl">How it works</h2>
-              <p className="mt-3 text-muted-foreground">
-                All conversions use standard metric/imperial ratios. The app first converts your
-                input to centimeters, then to every target unit.
-              </p>
-              <div className="mt-8 grid gap-6 sm:grid-cols-2">
-                <div className="rounded-2xl bg-secondary/50 p-5">
-                  <h3 className="font-semibold text-foreground">Metric to Imperial</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    1 inch = 2.54 cm, 1 foot = 30.48 cm, 1 mile = 160,934.4 cm.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-secondary/50 p-5">
-                  <h3 className="font-semibold text-foreground">Imperial to Metric</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Multiply inches or feet by their cm equivalent to get metric values.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-secondary/50 p-5">
-                  <h3 className="font-semibold text-foreground">Height Converter</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Enter feet and inches separately. Total inches × 2.54 gives centimeters.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-secondary/50 p-5">
-                  <h3 className="font-semibold text-foreground">Smart Display</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Results format automatically for tiny or huge numbers using scientific notation.
-                  </p>
-                </div>
+          <section id="converter-directory" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:px-12">
+            <div className="mx-auto max-w-6xl">
+              <Reveal>
+                <p className="section-kicker text-center">SEO converter directory</p>
+                <h2 className="mt-2 text-center text-2xl font-bold text-foreground sm:text-3xl">Popular unit converters</h2>
+                <p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">Jump directly to a dedicated converter with its own formula, examples and shareable URL.</p>
+              </Reveal>
+              <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  ["inch-to-cm","Inches to cm"],["cm-to-inches","cm to inches"],["feet-to-cm","Feet to cm"],["cm-to-feet","cm to feet"],
+                  ["feet-to-inches","Feet to inches"],["inches-to-feet","Inches to feet"],["meters-to-feet","Meters to feet"],["feet-to-meters","Feet to meters"],
+                  ["meters-to-cm","Meters to cm"],["cm-to-meters","cm to meters"],["km-to-miles","km to miles"],["miles-to-km","Miles to km"],
+                ].map(([href,label]) => (
+                  <a key={href} href={`/${href}`} className="glass-card group rounded-2xl p-4 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10">
+                    <span className="text-sm font-semibold text-foreground">{label}</span>
+                    <ChevronRight className="mt-3 h-4 w-4 text-primary transition-transform group-hover:translate-x-1" />
+                  </a>
+                ))}
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* Footer */}
-        <footer className="px-6 py-8 text-center text-sm text-muted-foreground lg:px-12">
-          <p>Free, fast and accurate length conversions for everyday use.</p>
+          <section id="how-it-works" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:px-12">
+            <div className="mx-auto max-w-4xl">
+              <Reveal className="glass-card rounded-3xl p-7 sm:p-10">
+                <p className="section-kicker">Simple math, reliable results</p>
+                <h2 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">How UnitFlows works</h2>
+                <p className="mt-3 leading-7 text-muted-foreground">UnitFlows uses standard metric and imperial conversion ratios. Your value is normalized to centimeters first, then converted into each target unit.</p>
+                <div className="mt-8 grid gap-4 sm:grid-cols-2">
+                  {[
+                    ["Inches → cm", "Multiply inches by 2.54."],
+                    ["Feet → cm", "Multiply feet by 30.48."],
+                    ["Meters → feet", "Multiply meters by 3.28084."],
+                    ["Height → cm", "Convert total inches to centimeters using 2.54."],
+                  ].map(([title, text]) => (
+                    <div key={title} className="info-card"><h3 className="font-semibold text-foreground">{title}</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p></div>
+                  ))}
+                </div>
+              </Reveal>
+            </div>
+          </section>
+
+          <section id="faq" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:px-12">
+            <div className="mx-auto max-w-4xl">
+              <Reveal>
+                <p className="section-kicker text-center">Answers</p>
+                <h2 className="mt-2 text-center text-2xl font-bold text-foreground sm:text-3xl">Frequently asked questions</h2>
+                <Accordion type="single" collapsible className="mt-7 rounded-3xl border border-border bg-card/70 px-5 sm:px-7">
+                  {FAQS.map((faq, index) => (
+                    <AccordionItem key={faq.question} value={`faq-${index}`}>
+                      <AccordionTrigger className="text-left text-sm font-semibold sm:text-base">{faq.question}</AccordionTrigger>
+                      <AccordionContent className="leading-7 text-muted-foreground">{faq.answer}</AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
+              </Reveal>
+            </div>
+          </section>
+
+          <section className="px-5 pb-16 pt-8 sm:px-6 lg:px-12">
+            <Reveal className="mx-auto max-w-4xl rounded-3xl bg-gradient-to-br from-gradient-start to-gradient-end p-7 text-center text-primary-foreground shadow-2xl shadow-primary/20 sm:p-10">
+              <h2 className="text-2xl font-black sm:text-3xl">Need a conversion? Just enter it.</h2>
+              <p className="mx-auto mt-2 max-w-xl text-sm text-primary-foreground/80 sm:text-base">UnitFlows keeps the math simple so you can get back to what you were doing.</p>
+              <a href="#converters" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-background px-5 py-3 text-sm font-bold text-foreground shadow-lg transition hover:-translate-y-0.5">Open converter <ArrowUp className="h-4 w-4" /></a>
+            </Reveal>
+          </section>
+        </main>
+
+        <footer className="border-t border-border/60 px-5 py-8 sm:px-6 lg:px-12">
+          <div className="mx-auto flex max-w-6xl flex-col gap-2 text-center text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:text-left">
+            <p>© {new Date().getFullYear()} UnitFlows. Free online length & height converter.</p>
+            <p>Built for fast, everyday conversions.</p>
+          </div>
         </footer>
       </div>
+
+      {showTop && (
+        <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="back-to-top" aria-label="Back to top" title="Back to top">
+          <ArrowUp className="h-5 w-5" />
+        </button>
+      )}
+
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        name: "UnitFlows",
+        url: SITE_URL,
+        applicationCategory: "UtilitiesApplication",
+        operatingSystem: "Any",
+        isAccessibleForFree: true,
+        description: "Free online length and height converter.",
+        featureList: ["Length conversion", "Height conversion", "Inches to centimeters", "Feet to centimeters", "Meters to feet"],
+      }) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: FAQS.map((faq) => ({ "@type": "Question", name: faq.question, acceptedAnswer: { "@type": "Answer", text: faq.answer } })),
+      }) }} />
     </div>
   );
 }
