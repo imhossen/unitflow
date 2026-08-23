@@ -167,8 +167,7 @@
 /* Animated gradient background */
 @utility gradient-bg {
   background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end), var(--gradient-accent));
-  background-size: 200% 200%;
-  animation: gradientShift 12s ease infinite;
+  background-size: 100% 100%;
 }
 
 @utility gradient-text {
@@ -180,9 +179,8 @@
 
 @utility glass-card {
   background: var(--color-card);
-  backdrop-filter: blur(20px);
   border: 1px solid var(--color-border);
-  box-shadow: 0 8px 32px -8px color-mix(in oklab, var(--gradient-start) 20%, transparent);
+  box-shadow: 0 8px 28px -14px color-mix(in oklab, var(--gradient-start) 22%, transparent);
 }
 
 @utility glow-ring {
@@ -214,10 +212,12 @@
 /* Floating shapes for dynamic background */
 @utility floating-shape {
   position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.5;
-  animation: float 20s ease-in-out infinite;
+  border-radius: 9999px;
+  opacity: 0.16;
+  transform: translate3d(0, 0, 0);
+  animation: float 28s ease-in-out infinite;
+  will-change: transform;
+  contain: paint;
 }
 
 @keyframes float {
@@ -313,11 +313,10 @@ body {
   border: 1px solid var(--border);
   border-radius: .9rem;
   padding: .8rem 1.1rem;
-  background: color-mix(in oklab, var(--card) 75%, transparent);
+  background: color-mix(in oklab, var(--card) 94%, transparent);
   color: var(--foreground);
   font-size: .875rem;
   font-weight: 700;
-  backdrop-filter: blur(12px);
 }
 
 .icon-button {
@@ -420,16 +419,19 @@ body {
   height: 2.75rem;
   border: 1px solid var(--border);
   border-radius: 1rem;
-  background: color-mix(in oklab, var(--card) 82%, transparent);
+  background: color-mix(in oklab, var(--card) 96%, transparent);
   color: var(--foreground);
   box-shadow: 0 14px 35px -18px var(--glow-primary);
-  backdrop-filter: blur(14px);
 }
 
 @media (max-width: 640px) {
   .floating-shape {
-    filter: blur(65px);
-    opacity: .35;
+    opacity: .10;
+    animation-duration: 34s;
+  }
+
+  .noise-overlay {
+    display: none;
   }
 }
 
@@ -442,4 +444,28 @@ body {
     scroll-behavior: auto !important;
   }
   .reveal { opacity: 1; transform: none; }
+}
+
+
+/* Performance-first scrolling: keep decorative work off the scroll path. */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+  overscroll-behavior-y: none;
+}
+
+header {
+  transform: translateZ(0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass-card, .info-card, .primary-button, .secondary-button, .quick-chip {
+    will-change: transform;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-shape {
+    animation: none !important;
+  }
 }
