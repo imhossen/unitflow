@@ -477,3 +477,58 @@ body { overscroll-behavior-y: none; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 }
+
+
+/* Mobile navigation and touch ergonomics */
+.mobile-nav-chip {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.65rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--secondary) 75%, transparent);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+button, a, select, input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 640px) {
+  html {
+    scroll-padding-top: 4.5rem;
+  }
+
+  .glass-card {
+    box-shadow: 0 6px 20px -14px color-mix(in oklab, var(--gradient-start) 20%, transparent);
+  }
+
+  .floating-shape {
+    animation-duration: 40s;
+    opacity: 0.09;
+  }
+
+  .converter-shell {
+    overflow: visible;
+  }
+
+  input, select, button, a {
+    touch-action: manipulation;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

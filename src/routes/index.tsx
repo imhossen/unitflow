@@ -26,6 +26,7 @@ import {
   Sun,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { ShortcutsPanel } from "@/components/unitflows/Shortcuts";
 import {
   Select,
   SelectContent,
@@ -218,11 +219,13 @@ function CopyButton({ text }: { text: string }) {
 
 function SingleUnitConverter({ preset }: { preset: Preset }) {
   const [value, setValue] = useState<string>(preset.value);
-  const [unit, setUnit] = useState<Unit>(preset.unit);
+  const [from, setFrom] = useState<Unit>(preset.unit);
+  const [to, setTo] = useState<Unit>(preset.unit === "in" ? "cm" : preset.unit === "m" ? "ft" : preset.unit === "mi" ? "km" : "cm");
 
   useEffect(() => {
     setValue(preset.value);
-    setUnit(preset.unit);
+    setFrom(preset.unit);
+    setTo(preset.unit === "in" ? "cm" : preset.unit === "m" ? "ft" : preset.unit === "mi" ? "km" : "cm");
   }, [preset]);
 
   const parsedValue = useMemo(() => {
@@ -230,30 +233,28 @@ function SingleUnitConverter({ preset }: { preset: Preset }) {
     return Number.isFinite(parsed) ? parsed : 0;
   }, [value]);
 
-  const sourceFactor = UNITS.find((u) => u.value === unit)?.factor ?? 1;
-  const valueInCm = parsedValue * sourceFactor;
-  const targetUnits = UNITS.filter((u) => u.value !== unit).map((u) => u.value);
+  const result = convertFromCm(parsedValue * (UNITS.find((u) => u.value === from)?.factor ?? 1), to);
+  const fromFactor = UNITS.find((u) => u.value === from)?.factor ?? 1;
+  const targetUnits = UNITS.filter((u) => u.value !== from && u.value !== to).map((u) => u.value);
+  const valueInCm = parsedValue * fromFactor;
 
-  const results = targetUnits.map((target) => ({
-    target,
-    value: formatNumber(convertFromCm(valueInCm, target)),
-  }));
+  const swap = () => {
+    setFrom(to);
+    setTo(from);
+  };
 
-  const copyAll = async () => {
-    const text = results
-      .map(({ target, value: result }) => `${UNIT_FULL[unit]} to ${UNIT_FULL[target]}: ${result} ${UNIT_LABELS[target]}`)
-      .join("\n");
-    try { await navigator.clipboard.writeText(text); } catch { /* noop */ }
+  const copyResult = async () => {
+    try {
+      await navigator.clipboard.writeText(`${value || "0"} ${UNIT_LABELS[from]} = ${formatNumber(result)} ${UNIT_LABELS[to]}`);
+    } catch { /* noop */ }
   };
 
   return (
     <div className="space-y-7">
-      <div className="glass-card converter-shell mx-auto max-w-3xl rounded-[2rem] p-5 sm:p-7 subtle-glow">
-        <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
+      <div className="glass-card converter-shell mx-auto max-w-4xl rounded-[2rem] p-5 sm:p-7 subtle-glow">
+        <div className="grid items-end gap-4 md:grid-cols-[1fr_auto_1fr]">
           <div className="space-y-2">
-            <label htmlFor="single-value" className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
-              <Calculator className="h-4 w-4" /> Enter value
-            </label>
+            <label htmlFor="single-value" className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">From</label>
             <Input
               id="single-value"
               type="number"
@@ -263,15 +264,34 @@ function SingleUnitConverter({ preset }: { preset: Preset }) {
               placeholder="0"
               className="h-16 rounded-2xl border-input bg-background/70 px-5 text-center text-3xl font-bold text-foreground shadow-none input-glow"
             />
-          </div>
-          <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">From unit</label>
-            <Select value={unit} onValueChange={(v) => setUnit(v as Unit)}>
-              <SelectTrigger className="h-16 rounded-2xl border-input bg-background/70 px-5 text-lg font-semibold text-foreground focus:ring-ring">
-                <SelectValue placeholder="Select unit" />
+            <Select value={from} onValueChange={(v) => setFrom(v as Unit)}>
+              <SelectTrigger className="h-12 rounded-2xl border-input bg-background/70 font-semibold text-foreground focus:ring-ring">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent className="rounded-2xl border-border bg-popover">
-                {UNITS.map((u) => <SelectItem key={u.value} value={u.value} className="text-base">{u.label}</SelectItem>)}
+                {UNITS.map((u) => <SelectItem key={u.value} value={u.value}>{u.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <button type="button" onClick={swap} className="secondary-button mx-auto min-h-11 px-4" aria-label="Swap units" title="Swap units">
+            <ArrowDown className="h-4 w-4 md:hidden" />
+            <ArrowUp className="hidden h-4 w-4 md:block" />
+            <span>Swap units</span>
+          </button>
+
+          <div className="space-y-2">
+            <label className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">To</label>
+            <div className="flex h-16 items-center justify-center rounded-2xl border border-border bg-secondary/60 px-4">
+              <span className="break-all text-2xl font-black sm:text-3xl">{formatNumber(result)}</span>
+              <span className="ml-2 text-lg text-muted-foreground">{UNIT_LABELS[to]}</span>
+            </div>
+            <Select value={to} onValueChange={(v) => setTo(v as Unit)}>
+              <SelectTrigger className="h-12 rounded-2xl border-input bg-background/70 font-semibold text-foreground focus:ring-ring">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="rounded-2xl border-border bg-popover">
+                {UNITS.map((u) => <SelectItem key={u.value} value={u.value}>{u.label}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -279,28 +299,28 @@ function SingleUnitConverter({ preset }: { preset: Preset }) {
 
         <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-secondary/55 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-sm text-muted-foreground">
-            <span className="font-semibold text-foreground">1 {UNIT_LABELS[unit]}</span> = {formatNumber(convertFromCm(sourceFactor, "cm"))} cm
+            <span className="font-semibold text-foreground">{value || "0"} {UNIT_LABELS[from]}</span> = {formatNumber(result)} {UNIT_LABELS[to]}
           </div>
-          <button type="button" onClick={copyAll} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background/70 px-3 py-2 text-xs font-semibold text-foreground transition hover:-translate-y-0.5 hover:bg-background">
-            <Clipboard className="h-4 w-4" /> Copy all results
+          <button type="button" onClick={copyResult} className="secondary-button min-h-10">
+            <Clipboard className="h-4 w-4" /> Copy result
           </button>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {results.map(({ target, value: result }, index) => (
+        {targetUnits.map((target, index) => (
           <Reveal key={target} className={`stagger-${Math.min(index + 1, 6)}`}>
             <ConversionCard
-              label={`${UNIT_FULL[unit]} to ${UNIT_FULL[target]}`}
-              value={result}
+              label={`${UNIT_FULL[from]} to ${UNIT_FULL[target]}`}
+              value={formatNumber(convertFromCm(valueInCm, target))}
               unit={UNIT_LABELS[target]}
-              formula={getFormula(unit, target)}
+              formula={getFormula(from, target)}
             />
           </Reveal>
         ))}
         <Reveal className="stagger-6">
           <ConversionCard
-            label={`${UNIT_FULL[unit]} to Feet + Inches`}
+            label={`${UNIT_FULL[from]} to Feet + Inches`}
             value={`${feetInchesFromCm(valueInCm).feet}′ ${feetInchesFromCm(valueInCm).inches.toFixed(2)}″`}
             unit=""
             formula="ft + in"
@@ -437,7 +457,7 @@ function UniversalConverter(){
  const find=()=>{const m=query.match(/([0-9]+(?:\.[0-9]+)?)\s*(.*?)(?:\s+to\s+|\s*→\s*)(.*)/i); if(m){const phrase=`${m[2]} to ${m[3]}`.trim().toLowerCase(); const hit=UNIVERSAL_ITEMS.find(x=>[x.label,...x.aliases].some(a=>a.toLowerCase()===phrase)); if(hit){setSelected(hit);setAmount(m[1]);return;}} if(matches[0]){setSelected(matches[0]);setAmount(amount||"1");}};
  return <div className="glass-card mx-auto max-w-4xl rounded-[2rem] p-5 sm:p-7"><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground"><Search className="h-4 w-4"/> Smart converter</div><h3 className="mt-2 text-2xl font-bold">Type a conversion in plain language</h3><p className="mt-1 text-sm text-muted-foreground">Try “10 kg to lbs”, “100 inches to cm”, or search for a converter.</p><div className="mt-5 flex flex-col gap-3 sm:flex-row"><Input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")find()}} placeholder="10 kg to lbs" className="h-14 rounded-2xl text-lg"/><button type="button" onClick={find} className="primary-button"><Search className="h-4 w-4"/> Find converter</button></div>{query&&matches.length>0&&<div className="mt-3 grid gap-2 sm:grid-cols-2">{matches.map(x=><button key={x.slug} type="button" onClick={()=>{setSelected(x);setQuery(x.label);setAmount("1")}} className="flex w-full items-center justify-between rounded-xl border border-border bg-background/70 p-3 text-left text-sm font-semibold hover:bg-secondary"><span>{x.label}</span><ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /></button>)}</div>}{selected&&<div className="mt-5 rounded-2xl bg-secondary/60 p-4"><div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center"><Input type="number" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Value" className="h-12 bg-background"/><a href={`/${selected.slug}?value=${encodeURIComponent(amount||"1")}`} className="primary-button">Open result <span aria-hidden="true" className="text-base">→</span></a></div><p className="mt-3 text-sm text-muted-foreground">Open {selected.label} with this value pre-filled.</p></div>}</div>
 }
-function HistoryAndFavorites(){const [recent,setRecent]=useState<string[]>([]);const [favorites,setFavorites]=useState<string[]>([]);useEffect(()=>{try{const raw=localStorage.getItem("unitflows-recent");const parsed=raw?JSON.parse(raw):[];setRecent(Array.isArray(parsed)?parsed.filter((x):x is string=>typeof x==="string"):[])}catch{setRecent([])};try{setFavorites(UNIVERSAL_ITEMS.filter(x=>localStorage.getItem(`unitflows-fav-${x.slug}`)==="1").map(x=>x.slug))}catch{setFavorites([])}},[]);const names=(slug:string)=>UNIVERSAL_ITEMS.find(x=>x.slug===slug)?.label||slug.replaceAll("-"," ");return <div className="grid gap-5 md:grid-cols-2"><div className="glass-card rounded-3xl p-6"><div className="flex items-center gap-2"><History className="h-5 w-5 text-primary"/><h3 className="font-bold">Recent converters</h3></div>{recent.length?<div className="mt-4 space-y-2">{recent.map(s=><a key={s} href={`/${s}`} className="flex items-center justify-between rounded-xl bg-secondary/60 p-3 text-sm font-semibold hover:bg-secondary">{names(s)}<span aria-hidden="true" className="text-base">→</span></a>)}</div>:<p className="mt-3 text-sm text-muted-foreground">Your recent converters will appear here.</p>}</div><div className="glass-card rounded-3xl p-6"><div className="flex items-center gap-2"><Heart className="h-5 w-5 text-primary"/><h3 className="font-bold">Favorites</h3></div>{favorites.length?<div className="mt-4 space-y-2">{favorites.map(s=><a key={s} href={`/${s}`} className="flex items-center justify-between rounded-xl bg-secondary/60 p-3 text-sm font-semibold hover:bg-secondary">{names(s)}<Heart className="h-4 w-4 fill-current"/></a>)}</div>:<p className="mt-3 text-sm text-muted-foreground">Save a converter on its page and it will appear here.</p>}</div></div>}
+function HistoryAndFavorites(){ return <ShortcutsPanel />; }
 function OtherCalculators(){const [percent,setPercent]=useState("20");const [base,setBase]=useState("500");const [discount,setDiscount]=useState("20");const [price,setPrice]=useState("1000");const [tip,setTip]=useState("15");const [bill,setBill]=useState("100");const pct=(Number(base)||0)*(Number(percent)||0)/100;const finalDiscount=(Number(price)||0)*(1-(Number(discount)||0)/100);const tipAmount=(Number(bill)||0)*(Number(tip)||0)/100;return <div className="grid gap-5 md:grid-cols-3"><div className="info-card rounded-3xl p-5"><Percent className="h-5 w-5 text-primary"/><h3 className="mt-3 font-bold">Percentage calculator</h3><div className="mt-4 grid gap-2"><Input value={percent} onChange={e=>setPercent(e.target.value)} placeholder="Percent"/><Input value={base} onChange={e=>setBase(e.target.value)} placeholder="Number"/></div><p className="mt-3 text-sm text-muted-foreground">{percent}% of {base} = <strong className="text-foreground">{formatNumber(pct)}</strong></p></div><div className="info-card rounded-3xl p-5"><Calculator className="h-5 w-5 text-primary"/><h3 className="mt-3 font-bold">Discount calculator</h3><div className="mt-4 grid gap-2"><Input value={price} onChange={e=>setPrice(e.target.value)} placeholder="Price"/><Input value={discount} onChange={e=>setDiscount(e.target.value)} placeholder="Discount %"/></div><p className="mt-3 text-sm text-muted-foreground">Final price = <strong className="text-foreground">{formatNumber(finalDiscount)}</strong></p></div><div className="info-card rounded-3xl p-5"><Scale className="h-5 w-5 text-primary"/><h3 className="mt-3 font-bold">Tip calculator</h3><div className="mt-4 grid gap-2"><Input value={bill} onChange={e=>setBill(e.target.value)} placeholder="Bill"/><Input value={tip} onChange={e=>setTip(e.target.value)} placeholder="Tip %"/></div><p className="mt-3 text-sm text-muted-foreground">Tip = <strong className="text-foreground">{formatNumber(tipAmount)}</strong> · Total = <strong className="text-foreground">{formatNumber((Number(bill)||0)+tipAmount)}</strong></p></div></div>}
 
 function Index() {
@@ -483,9 +503,15 @@ function Index() {
               <nav className="hidden items-center gap-5 text-sm font-medium text-muted-foreground sm:flex" aria-label="Main navigation">
                 <a href="#converters" className="nav-link">Converters</a>
                 <a href="#popular" className="nav-link">Popular</a>
-                <a href="#how-it-works" className="nav-link">How it works</a>
+                <a href="#shortcuts" className="nav-link">Favorites</a>
+                <a href="#articles" className="nav-link">Guides</a>
                 <a href="#faq" className="nav-link">FAQ</a>
               </nav>
+              <div className="flex items-center gap-1 sm:hidden">
+                <a href="#converters" className="mobile-nav-chip">Convert</a>
+                <a href="#shortcuts" className="mobile-nav-chip">Favorites</a>
+                <a href="#articles" className="mobile-nav-chip">Guides</a>
+              </div>
               <ThemeToggle />
             </div>
           </div>
@@ -557,7 +583,17 @@ function Index() {
           <section id="converter-directory" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:px-12">
             <div className="mx-auto max-w-6xl"><Reveal><p className="section-kicker text-center">All converter categories</p><h2 className="mt-2 text-center text-2xl font-bold text-foreground sm:text-3xl">UnitFlows converters</h2><p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">Length, weight, temperature, area, volume, speed, time and data conversions in one fast place.</p></Reveal><div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{CATEGORY_LINKS.map(({label,icon:Icon,items})=><Reveal key={label}><div className="glass-card h-full rounded-3xl p-5"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary"><Icon className="h-5 w-5 text-primary"/></span><h3 className="font-bold">{label}</h3></div><div className="mt-4 space-y-2">{items.map(([href,text])=><a key={href} href={`/${href}`} className="flex items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold hover:bg-secondary">{text}<ChevronRight className="h-4 w-4 text-primary"/></a>)}</div></div></Reveal>)}</div></div>
           </section>
-          <section className="px-5 py-14 sm:px-6 lg:px-12"><div className="mx-auto max-w-6xl"><Reveal><p className="section-kicker text-center">Your shortcuts</p><h2 className="mt-2 text-center text-2xl font-bold sm:text-3xl">Recent & favorite converters</h2><p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">Your saved shortcuts stay in this browser for quick access.</p></Reveal><div className="mt-7"><HistoryAndFavorites /></div></div></section>
+          <section id="shortcuts" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:px-12"><div className="mx-auto max-w-6xl"><Reveal><p className="section-kicker text-center">Your shortcuts</p><h2 className="mt-2 text-center text-2xl font-bold sm:text-3xl">Favorites & recent history</h2><p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">Your saved converters and recent visits are available throughout UnitFlows on this device.</p></Reveal><div className="mt-7"><HistoryAndFavorites /></div></div></section>
+          <section id="articles" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:px-12"><div className="mx-auto max-w-6xl"><Reveal><p className="section-kicker text-center">Helpful guides</p><h2 className="mt-2 text-center text-2xl font-bold sm:text-3xl">Conversion guides</h2><p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">Short, practical guides with a calculator so you can learn the formula and get the answer immediately.</p></Reveal><div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[
+            ["how-to-convert-inches-to-cm","How to Convert Inches to Centimeters"],
+            ["how-to-convert-feet-to-cm","How to Convert Feet to Centimeters"],
+            ["feet-and-inches-to-cm","Feet and Inches to Centimeters"],
+            ["kg-to-lbs-conversion-guide","Kilograms to Pounds Guide"],
+            ["celsius-to-fahrenheit-guide","Celsius to Fahrenheit Guide"],
+            ["mph-to-kmh-conversion-guide","MPH to KM/H Guide"],
+            ["cm-to-inches-conversion-guide","Centimeters to Inches Guide"],
+            ["how-many-cm-in-a-foot","How Many Centimeters in a Foot?"]
+          ].map(([href,title])=><a key={href} href={`/${href}`} className="glass-card rounded-2xl p-5 transition hover:-translate-y-1"><h3 className="font-bold">{title}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">Learn the formula, see examples, and use a quick converter.</p><span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">Read guide <ChevronRight className="h-4 w-4" /></span></a>)}</div></div></section>
           <section className="px-5 py-14 sm:px-6 lg:px-12"><div className="mx-auto max-w-6xl"><Reveal><p className="section-kicker text-center">More useful tools</p><h2 className="mt-2 text-center text-2xl font-bold sm:text-3xl">Everyday calculators</h2><p className="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">Useful calculations alongside your unit conversions.</p></Reveal><div className="mt-7"><OtherCalculators /></div></div></section>
 
           <section id="how-it-works" className="scroll-mt-24 px-5 py-14 sm:px-6 lg:px-12">
